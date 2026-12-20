@@ -20,7 +20,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Dialog = ctx.GetService("Dialog");
     const Toast = ctx.GetService("Toast");
-    const Popover = ctx.GetService("Popover");
     const I18n = ctx.GetService("I18n");
     const Theme = ctx.GetService("Theme");
 
@@ -40,7 +39,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const changed = ctx.CreateSignal();
     let disposed = false;
     let busy = false;
-    let buttonShown = false;
 
     function bump() {
         if (disposed) return;
@@ -61,36 +59,6 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         const routed = Sessions.Routed();
         return routed && typeof routed.directory === "string" ? routed.directory : "";
-    }
-
-    // Short status near the button: a compact anchored popover when the button
-    // is on screen, the host toast otherwise. Toasts are host-sized, so a one
-    // line message leaves a lot of empty space.
-    function showStatus(message) {
-        if (buttonShown && !disposed) {
-            try {
-                Popover.Open({
-                    id: "commit-status",
-                    anchorKey: "smart-commit-button",
-                    triggerKey: "smart-commit-button",
-                    side: "bottom",
-                    align: "end",
-                    gap: 8,
-                    data: { message: message },
-                });
-                task.delay(3.5, () => {
-                    try {
-                        Popover.Close();
-                    } catch (_err) {
-                        // Already closed.
-                    }
-                });
-                return;
-            } catch (_err) {
-                // Fall through to the toast.
-            }
-        }
-        Toast.Info(message);
     }
 
     // ---------------------------------------------------------------------
@@ -176,7 +144,7 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             const statusText = status.stdout || "";
             if (statusText.trim().length === 0) {
-                showStatus(t("commit.nothing"));
+                Toast.Info(t("commit.nothing"));
                 return;
             }
 
@@ -240,7 +208,6 @@ module.exports = plugin.defineWindow((ctx) => {
         order: 5,
         render: (view, props) => {
             if (disposed) return null;
-            buttonShown = true;
             const directory = directoryFor(props);
             const version = [
                 String(changed.Version()),
@@ -260,20 +227,6 @@ module.exports = plugin.defineWindow((ctx) => {
                     }
                 )
             );
-        },
-    });
-
-    // ---------------------------------------------------------------------
-    // Contribution: compact status popover anchored to the button
-    // ---------------------------------------------------------------------
-
-    ctx.AddPopover({
-        id: "commit-status",
-        width: 190,
-        render: (view, props) => {
-            const message =
-                props && props.data && typeof props.data.message === "string" ? props.data.message : "";
-            return views.renderStatusPopover(view, { message: message });
         },
     });
 
