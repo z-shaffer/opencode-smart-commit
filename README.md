@@ -37,6 +37,7 @@ If model generation is unavailable (no model configured, offline, or the request
 - **Dialog:** the generated message is prefilled and editable; **Commit** commits, **Cancel** does nothing.
 - **Command:** `Smart Commit: Commit changes` runs the same flow from the command palette.
 - **Errors surface as toasts** (not a git repository, nothing to commit, commit hooks or identity errors, and so on).
+- **Nothing to commit:** a compact popover anchored under the button says so, centered in a small bubble (the host toast is used when the button is not on screen).
 
 ## What it runs
 
