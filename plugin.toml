@@ -1,0 +1,11 @@
+#:schema ../plugin.schema.json
+id = "smart-commit"
+name = "Smart Commit"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.js"
+description = "A green Commit button in the side panel that writes an AI summary of your changes"
+authors = ["z-shaffer"]
+homepage = "https://github.com/z-shaffer/opencode-smart-commit"
+license = "MIT"
+capabilities = ["process", "server-write"]

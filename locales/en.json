@@ -1,0 +1,22 @@
+{
+  "title": "Smart Commit",
+
+  "commit.button": "Commit",
+  "commit.help": "Summarize the pending changes and commit them",
+  "commit.busy": "Writing a summary of your changes…",
+  "commit.summarizing": "Summarizing…",
+  "commit.dialogTitle": "Commit changes",
+  "commit.dialogBody": "Edit the generated message for {{files}} changed file(s), then commit.",
+  "commit.placeholder": "Commit message",
+  "commit.confirm": "Commit",
+  "commit.cancel": "Cancel",
+  "commit.noDirectory": "No workspace folder for this session",
+  "commit.notRepo": "This folder is not a git repository",
+  "commit.nothing": "Nothing to commit",
+  "commit.empty": "The commit message is empty",
+  "commit.failed": "Commit failed",
+  "commit.committed": "Committed",
+
+  "commands.commitTitle": "Smart Commit: Commit changes",
+  "commands.commitDescription": "Summarize the pending changes and commit them"
+}
