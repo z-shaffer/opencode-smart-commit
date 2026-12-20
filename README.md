@@ -3,7 +3,7 @@
 A green **Commit** button in the session side panel (the right-hand Review panel's tab strip). Press it and it:
 
 1. Reads the pending git changes in the session's workspace (`git status`, `git diff HEAD`).
-2. Asks the server's default model for a commit message summarizing what the changes do.
+2. Asks a free model from the server's model catalog for a commit message summarizing what the changes do.
 3. Opens an editable text box with that summary (you can rewrite it before committing).
 4. Stages the changes (`git add -A`) and commits them with your message.
 
@@ -45,12 +45,13 @@ If model generation is unavailable (no model configured, offline, or the request
 
 ## Data sources
 
-- `POST /api/experimental/generate/text` on the local OpenCode server (`{ prompt }` → `{ data: { text } }`) writes the summary with the server's default model when that endpoint is available.
-- When it is not (the endpoint currently fails with a provider error on some 2.6.x builds), the message is built locally from the changed file list, the diffstat and the diff's hunk headers.
+- The local OpenCode server's model catalog (`Models.List`) picks the model: the session's own model when it is free, otherwise the first cost-free model in the catalog (so rotated-in free models are picked up automatically).
+- `POST /api/session` creates a hidden, throwaway session with that model, `POST /api/session/{id}/generate` writes the summary in it with a clean context, and `DELETE /api/session/{id}` removes it again.
+- When no free model is available or generation fails, the message is built locally from the changed file list, the diffstat and the diff's hunk headers.
 
 ## Privacy
 
-- The diff text is sent to the model configured for your OpenCode server (the same provider your sessions use) to write the commit message.
+- The diff text is sent to a free model through your local OpenCode server to write the commit message; the temporary session is hidden from the sidebar and deleted right after.
 - Nothing is committed until you confirm the dialog.
 - The `process` capability is used for local git commands; `server-write` is used for the text-generation request.
 

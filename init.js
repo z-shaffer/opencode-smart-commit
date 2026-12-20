@@ -20,6 +20,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Dialog = ctx.GetService("Dialog");
     const Toast = ctx.GetService("Toast");
+    const Models = ctx.GetService("Models");
     const I18n = ctx.GetService("I18n");
     const Theme = ctx.GetService("Theme");
 
@@ -108,20 +109,87 @@ module.exports = plugin.defineWindow((ctx) => {
         return null;
     }
 
-    async function generateMessage(prompt) {
+    // Free models rotate over time, so pick from the live catalog instead of
+    // hardcoding one: prefer the model the current session runs, then the
+    // first cost-free entry. "Free" is the catalog's zero-price mark; a free
+    // model can still have its own daily request limit.
+    function pickFreeModel() {
+        const routed = Sessions.Routed();
+        let list = [];
         try {
-            const res = await Server.RequestAsync(
+            list = Models.List() || [];
+        } catch (_err) {
+            list = [];
+        }
+        const free = [];
+        for (let i = 0; i < list.length; i++) {
+            const m = list[i];
+            if (!m || m.free !== true || m.paid === true) continue;
+            if (!m.providerId || !m.modelId) continue;
+            free.push(m);
+        }
+        if (routed && routed.providerId && routed.modelId) {
+            for (let j = 0; j < free.length; j++) {
+                if (free[j].providerId === routed.providerId && free[j].modelId === routed.modelId) {
+                    return free[j];
+                }
+            }
+        }
+        return free.length > 0 ? free[0] : null;
+    }
+
+    // One model call in a hidden, throwaway session so the prompt runs with a
+    // clean context (the current session's conversation would leak into it).
+    async function generateMessage(dir, prompt) {
+        const model = pickFreeModel();
+        if (!model) return "";
+        let sessionId = "";
+        try {
+            const created = await Server.RequestAsync(
                 "POST",
-                "/api/experimental/generate/text",
+                "/api/session",
+                {
+                    title: "Commit summary",
+                    location: { directory: dir },
+                    model: { providerID: model.providerId, id: model.modelId },
+                },
+                { timeout: 20 }
+            );
+            if (!created || !created.ok) return "";
+            const createdJson = responseJson(created);
+            const info = createdJson && createdJson.data ? createdJson.data : createdJson;
+            if (!info || typeof info.id !== "string" || info.id.length === 0) return "";
+            sessionId = info.id;
+            try {
+                Sessions.SetOwner(sessionId, { hideFromList: true });
+            } catch (_err) {
+                // Hiding is best effort; the session is deleted below anyway.
+            }
+            const gen = await Server.RequestAsync(
+                "POST",
+                "/api/session/" + Server.EncodeUri(sessionId) + "/generate",
                 { prompt: prompt },
                 { timeout: GENERATE_TIMEOUT_SECONDS }
             );
-            if (!res || !res.ok) return "";
-            return summary.cleanMessage(summary.parseGenerated(responseJson(res)));
+            if (!gen || !gen.ok) return "";
+            return summary.cleanMessage(summary.parseGenerated(responseJson(gen)));
         } catch (_err) {
-            // No model configured, offline, or generation failed: use the
-            // local fallback summary instead.
+            // Offline, no free model, or generation failed: use the local
+            // fallback summary instead.
             return "";
+        } finally {
+            if (sessionId) {
+                try {
+                    await Server.RequestAsync(
+                        "DELETE",
+                        "/api/session/" + Server.EncodeUri(sessionId),
+                        null,
+                        { timeout: 20 }
+                    );
+                } catch (_err) {
+                    // The session is hidden, so a failed delete is invisible.
+                }
+            }
         }
     }
 
@@ -161,7 +229,7 @@ module.exports = plugin.defineWindow((ctx) => {
             const stat = await git(dir, diffBase.concat(["--stat", "--no-color"]));
 
             const diffText = summary.truncate(diff.ok ? diff.stdout || "" : "", MAX_DIFF_CHARS);
-            let message = await generateMessage(summary.buildPrompt(statusText, diffText));
+            let message = await generateMessage(dir, summary.buildPrompt(statusText, diffText));
             if (!message) {
                 message = summary.heuristicMessage(
                     statusText,
