@@ -34,7 +34,7 @@ If model generation is unavailable (no model configured, offline, or the request
 
 - **Placement:** `session.panel.end`, at the end of the right side panel's tab strip, beside the Review tab's actions.
 - **Button:** solid green gradient with a check icon; it shows a spinner and "Summarizing…" while the message is being written.
-- **Dialog:** the generated message is prefilled and editable; **Commit** commits, **Cancel** does nothing.
+- **Dialog:** the generated message is prefilled and editable; a line under the hint names the model that wrote it (or says it is the local summary); **Commit** commits, **Cancel** does nothing.
 - **Command:** `Smart Commit: Commit changes` runs the same flow from the command palette.
 - **Errors surface as toasts** (not a git repository, nothing to commit, commit hooks or identity errors, and so on).
 

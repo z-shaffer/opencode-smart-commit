@@ -7,6 +7,8 @@
   "commit.summarizing": "Summarizing…",
   "commit.dialogTitle": "Commit changes",
   "commit.dialogBody": "Edit the generated message for {{files}} changed file(s), then commit.",
+  "commit.sourceModel": "AI summary from {{model}}",
+  "commit.sourceLocal": "Local summary (no free model available)",
   "commit.placeholder": "Commit message",
   "commit.confirm": "Commit",
   "commit.cancel": "Cancel",

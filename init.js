@@ -44,6 +44,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let committing = false;
     let pendingDirectory = "";
     let pendingFiles = 0;
+    let summarySource = "local";
 
     function bump() {
         if (disposed) return;
@@ -175,7 +176,8 @@ module.exports = plugin.defineWindow((ctx) => {
     // clean context (the current session's conversation would leak into it).
     async function generateMessage(dir, prompt) {
         const model = await pickFreeModel();
-        if (!model) return "";
+        if (!model) return { text: "", model: "" };
+        const name = model.providerId + "/" + model.modelId;
         let sessionId = "";
         try {
             const created = await Server.RequestAsync(
@@ -204,12 +206,15 @@ module.exports = plugin.defineWindow((ctx) => {
                 { prompt: prompt },
                 { timeout: GENERATE_TIMEOUT_SECONDS }
             );
-            if (!gen || !gen.ok) return "";
-            return summary.cleanMessage(summary.parseGenerated(responseJson(gen)));
+            if (!gen || !gen.ok) return { text: "", model: name };
+            return {
+                text: summary.cleanMessage(summary.parseGenerated(responseJson(gen))),
+                model: name,
+            };
         } catch (_err) {
             // Offline, no free model, or generation failed: use the local
             // fallback summary instead.
-            return "";
+            return { text: "", model: name };
         } finally {
             if (sessionId) {
                 try {
@@ -262,7 +267,9 @@ module.exports = plugin.defineWindow((ctx) => {
             const stat = await git(dir, diffBase.concat(["--stat", "--no-color"]));
 
             const diffText = summary.truncate(diff.ok ? diff.stdout || "" : "", MAX_DIFF_CHARS);
-            let message = await generateMessage(dir, summary.buildPrompt(statusText, diffText));
+            const generated = await generateMessage(dir, summary.buildPrompt(statusText, diffText));
+            let message = generated.text;
+            summarySource = message ? generated.model : "local";
             if (!message) {
                 message = summary.heuristicMessage(
                     statusText,
@@ -333,6 +340,17 @@ module.exports = plugin.defineWindow((ctx) => {
                     color: "text-weak",
                     wrap: true,
                 }),
+                ui.text(
+                    summarySource === "local"
+                        ? t("commit.sourceLocal")
+                        : t("commit.sourceModel", { model: summarySource }),
+                    {
+                        key: "commit-dialog-source",
+                        size: 11,
+                        color: "text-weaker",
+                        wrap: true,
+                    }
+                ),
                 ui.field({
                     key: "commit-message-field",
                     editor: messageEditor,
