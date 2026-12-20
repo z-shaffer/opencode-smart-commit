@@ -144,7 +144,10 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             const statusText = status.stdout || "";
             if (statusText.trim().length === 0) {
-                Toast.Info(t("commit.nothing"));
+                Toast.Show({
+                    title: t("commit.nothing"),
+                    description: t("commit.nothingDetail"),
+                });
                 return;
             }
 

@@ -13,6 +13,7 @@
   "commit.noDirectory": "No workspace folder for this session",
   "commit.notRepo": "This folder is not a git repository",
   "commit.nothing": "Nothing to commit",
+  "commit.nothingDetail": "All changes are already committed",
   "commit.empty": "The commit message is empty",
   "commit.failed": "Commit failed",
   "commit.committed": "Committed",
