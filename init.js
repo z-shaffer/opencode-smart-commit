@@ -111,9 +111,23 @@ module.exports = plugin.defineWindow((ctx) => {
 
     // Free models rotate over time, so pick from the live catalog instead of
     // hardcoding one: prefer the model the current session runs, then the
-    // first cost-free entry. "Free" is the catalog's zero-price mark; a free
-    // model can still have its own daily request limit.
-    function pickFreeModel() {
+    // first cost-free chat model. "Free" is the catalog's zero-price mark; a
+    // free model can still have its own daily request limit.
+    function zeroCost(entry) {
+        let cost = entry && entry.cost;
+        if (Array.isArray(cost)) cost = cost[0];
+        if (!cost || typeof cost !== "object") return false;
+        return Number(cost.input) === 0 && Number(cost.output) === 0;
+    }
+
+    function usable(entry) {
+        if (!entry || !entry.providerId || !entry.modelId) return false;
+        if (entry.free === true && entry.paid !== true) return true;
+        if (entry.free === false || entry.paid === true) return false;
+        return false;
+    }
+
+    async function pickFreeModel() {
         const routed = Sessions.Routed();
         let list = [];
         try {
@@ -123,17 +137,36 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         const free = [];
         for (let i = 0; i < list.length; i++) {
-            const m = list[i];
-            if (!m || m.free !== true || m.paid === true) continue;
-            if (!m.providerId || !m.modelId) continue;
-            free.push(m);
+            if (usable(list[i])) free.push(list[i]);
+        }
+        if (free.length === 0) {
+            // The window catalog does not always mark entries free, so read
+            // the server's model list and fall back to zero-price chat models.
+            try {
+                const res = await Server.RequestAsync("GET", "/api/model", null, { timeout: 15 });
+                const json = res && res.ok ? responseJson(res) : null;
+                const entries = json && Array.isArray(json.data) ? json.data : [];
+                for (let j = 0; j < entries.length; j++) {
+                    const e = entries[j];
+                    if (!e || !e.providerID || !e.id) continue;
+                    if (e.type && e.type !== "chat") continue;
+                    if (e.enabled === false) continue;
+                    if (!zeroCost(e)) continue;
+                    free.push({ providerId: e.providerID, modelId: e.id });
+                }
+            } catch (_err) {
+                // No catalog: the local summary fallback still runs.
+            }
         }
         if (routed && routed.providerId && routed.modelId) {
-            for (let j = 0; j < free.length; j++) {
-                if (free[j].providerId === routed.providerId && free[j].modelId === routed.modelId) {
-                    return free[j];
+            for (let k = 0; k < free.length; k++) {
+                if (free[k].providerId === routed.providerId && free[k].modelId === routed.modelId) {
+                    return free[k];
                 }
             }
+        }
+        for (let n = 0; n < free.length; n++) {
+            if (free[n].providerId === "opencode") return free[n];
         }
         return free.length > 0 ? free[0] : null;
     }
@@ -141,7 +174,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // One model call in a hidden, throwaway session so the prompt runs with a
     // clean context (the current session's conversation would leak into it).
     async function generateMessage(dir, prompt) {
-        const model = pickFreeModel();
+        const model = await pickFreeModel();
         if (!model) return "";
         let sessionId = "";
         try {
