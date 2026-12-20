@@ -37,8 +37,12 @@ module.exports = plugin.defineWindow((ctx) => {
     // ---------------------------------------------------------------------
 
     const changed = ctx.CreateSignal();
+    const messageEditor = ctx.CreateEditor("");
     let disposed = false;
     let busy = false;
+    let committing = false;
+    let pendingDirectory = "";
+    let pendingFiles = 0;
 
     function bump() {
         if (disposed) return;
@@ -167,32 +171,10 @@ module.exports = plugin.defineWindow((ctx) => {
             }
 
             const fileCount = summary.countFiles(statusText);
-            const edited = await Dialog.PromptAsync({
-                title: t("commit.dialogTitle"),
-                body: t("commit.dialogBody", { files: fileCount }),
-                initial: message,
-                placeholder: t("commit.placeholder"),
-                confirmLabel: t("commit.confirm"),
-                cancelLabel: t("commit.cancel"),
-            });
-            if (edited === null || edited === undefined) return;
-            const finalMessage = summary.cleanMessage(edited);
-            if (!finalMessage) {
-                Toast.Error(t("commit.failed"), t("commit.empty"));
-                return;
-            }
-
-            const add = await git(dir, ["add", "-A"]);
-            if (!add.ok) {
-                Toast.Error(t("commit.failed"), gitError(add));
-                return;
-            }
-            const commit = await git(dir, ["commit", "-m", finalMessage]);
-            if (!commit.ok) {
-                Toast.Error(t("commit.failed"), gitError(commit));
-                return;
-            }
-            Toast.Success(t("commit.committed"), finalMessage.split("\n")[0]);
+            pendingDirectory = dir;
+            pendingFiles = fileCount;
+            messageEditor.SetText(message);
+            Dialog.Open("commit-message");
         } catch (err) {
             Toast.Error(t("commit.failed"), String(err));
         } finally {
@@ -200,6 +182,81 @@ module.exports = plugin.defineWindow((ctx) => {
             bump();
         }
     }
+
+    // ---------------------------------------------------------------------
+    // Commit from the dialog's editor
+    // ---------------------------------------------------------------------
+
+    async function finishCommit() {
+        if (committing || disposed) return;
+        const message = summary.cleanMessage(messageEditor.Text());
+        if (!message) {
+            Toast.Error(t("commit.failed"), t("commit.empty"));
+            return;
+        }
+        const dir = pendingDirectory;
+        if (!dir) return;
+        committing = true;
+        Dialog.Close();
+        try {
+            const add = await git(dir, ["add", "-A"]);
+            if (!add.ok) {
+                Toast.Error(t("commit.failed"), gitError(add));
+                return;
+            }
+            const commit = await git(dir, ["commit", "-m", message]);
+            if (!commit.ok) {
+                Toast.Error(t("commit.failed"), gitError(commit));
+                return;
+            }
+            Toast.Success(t("commit.committed"), message.split("\n")[0]);
+        } catch (err) {
+            Toast.Error(t("commit.failed"), String(err));
+        } finally {
+            committing = false;
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Contribution: the commit message dialog with a multiline editor
+    // ---------------------------------------------------------------------
+
+    ctx.AddDialog({
+        id: "commit-message",
+        title: t("commit.dialogTitle"),
+        render: (view) =>
+            ui.col({ key: "commit-dialog", w: "full", gap: 12 }, [
+                ui.text(t("commit.dialogBody", { files: pendingFiles }), {
+                    key: "commit-dialog-hint",
+                    size: 12,
+                    color: "text-weak",
+                    wrap: true,
+                }),
+                ui.field({
+                    key: "commit-message-field",
+                    editor: messageEditor,
+                    multiline: true,
+                    minH: 96,
+                    maxH: 220,
+                }),
+                ui.row({ key: "commit-dialog-actions", w: "full", gap: 8, justify: "end" }, [
+                    ui.button({
+                        key: "commit-cancel",
+                        text: t("commit.cancel"),
+                        variant: "ghost",
+                        onPress: view.Handler(() => Dialog.Close()),
+                    }),
+                    ui.button({
+                        key: "commit-confirm",
+                        text: t("commit.confirm"),
+                        variant: "primary",
+                        onPress: view.Handler(() => {
+                            task.spawn(() => finishCommit());
+                        }),
+                    }),
+                ]),
+            ]),
+    });
 
     // ---------------------------------------------------------------------
     // Contribution: green Commit button in the side panel's tab strip
