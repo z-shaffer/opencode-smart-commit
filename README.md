@@ -45,7 +45,8 @@ If model generation is unavailable (no model configured, offline, or the request
 
 ## Data sources
 
-- `POST /api/session/{sessionID}/generate` on the local OpenCode server (`{ prompt }` → `{ data: { text } }`) writes the summary with the session's model, without changing the conversation.
+- `POST /api/experimental/generate/text` on the local OpenCode server (`{ prompt }` → `{ data: { text } }`) writes the summary with the server's default model when that endpoint is available.
+- When it is not (the endpoint currently fails with a provider error on some 2.6.x builds), the message is built locally from the changed file list, the diffstat and the diff's hunk headers.
 
 ## Privacy
 

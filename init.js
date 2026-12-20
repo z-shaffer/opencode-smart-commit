@@ -104,12 +104,11 @@ module.exports = plugin.defineWindow((ctx) => {
         return null;
     }
 
-    async function generateMessage(sessionId, prompt) {
-        if (!sessionId) return "";
+    async function generateMessage(prompt) {
         try {
             const res = await Server.RequestAsync(
                 "POST",
-                "/api/session/" + Server.EncodeUri(sessionId) + "/generate",
+                "/api/experimental/generate/text",
                 { prompt: prompt },
                 { timeout: GENERATE_TIMEOUT_SECONDS }
             );
@@ -120,14 +119,6 @@ module.exports = plugin.defineWindow((ctx) => {
             // local fallback summary instead.
             return "";
         }
-    }
-
-    function sessionIdFor(props) {
-        if (props && typeof props.sessionId === "string" && props.sessionId.length > 0) {
-            return props.sessionId;
-        }
-        const routed = Sessions.Routed();
-        return routed && typeof routed.id === "string" ? routed.id : "";
     }
 
     async function commitFlow(props) {
@@ -163,12 +154,13 @@ module.exports = plugin.defineWindow((ctx) => {
             const stat = await git(dir, diffBase.concat(["--stat", "--no-color"]));
 
             const diffText = summary.truncate(diff.ok ? diff.stdout || "" : "", MAX_DIFF_CHARS);
-            let message = await generateMessage(
-                sessionIdFor(props),
-                summary.buildPrompt(statusText, diffText)
-            );
+            let message = await generateMessage(summary.buildPrompt(statusText, diffText));
             if (!message) {
-                message = summary.heuristicMessage(statusText, stat.ok ? stat.stdout || "" : "");
+                message = summary.heuristicMessage(
+                    statusText,
+                    stat.ok ? stat.stdout || "" : "",
+                    diffText
+                );
             }
 
             const fileCount = summary.countFiles(statusText);
