@@ -45,7 +45,7 @@ If model generation is unavailable (no model configured, offline, or the request
 
 ## Data sources
 
-- `POST /api/experimental/generate/text` on the local OpenCode server (`{ prompt }` → `{ data: { text } }`) writes the summary with the server's default model.
+- `POST /api/session/{sessionID}/generate` on the local OpenCode server (`{ prompt }` → `{ data: { text } }`) writes the summary with the session's model, without changing the conversation.
 
 ## Privacy
 
